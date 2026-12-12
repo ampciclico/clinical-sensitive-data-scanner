@@ -31,7 +31,9 @@ def get_argument():
         dest="target_directory",
         help="Directory to Scan",
     )
-    parser.add_argument("-o", "--output", help="Genera un reporte en Json")
+    parser.add_argument(
+            "-o", "--output", help="Genera un reporte en Json"
+    )
     parser.add_argument(
         "--json", action="store_true", help="Output results in JSON format"
     )
@@ -43,7 +45,7 @@ def get_argument():
     return args
 
 
-def display_results(files, args):
+def collect_results(files):
 
     all_sensitive_data = {}
     archivos = []
@@ -67,29 +69,7 @@ def display_results(files, args):
             }
             archivos.append(archivo)
 
-    if not args.json:
-
-        print(f"[!] Archivos encontrados y que seran analizados ---> [{len(files)}]\n")
-
-        print(colored("=" * 50, "yellow"))
-        print(colored("Clinical Sensitive Data Scanner v0.1", "red"))
-        print(colored("=" * 50, "yellow"))
-        print("\n------------------- DETALLES --------------------------\n")
-
-        print(f"Archivos comprometidos detectados: {', '.join(archivos)}")
-        for archivo, datos in all_sensitive_data.items():
-            ruts_output = "\n- " + "\n- ".join(datos["ruts"])
-            emails_output = "\n- " + "\n- ".join(datos["emails"])
-            keywords_output = "\n- " + "\n- ".join(datos["keywords"])
-
-            print(f"\nArchivo analizado ---> {archivo}")
-            print(colored(f"\n[!] [RUTS]: {ruts_output}", "red"))
-            print(colored(f"\n[!] [EMAILS]: {emails_output}", "blue"))
-            print(colored(f"\n[!] [KEYWORDS]: {keywords_output}", "cyan"))
-
-    else:
-
-        output = {
+    output = {
             "summary": {
                 "files_scanned": len(files),
                 "files_with_findings": files_with_findings,
@@ -97,22 +77,40 @@ def display_results(files, args):
             "results": all_sensitive_data,
         }
 
-        if args.output:
-            with open(args.output, "w", encoding="utf-8") as f:
+    return output
+
+
+def render_console(output):
+
+    print(f"[!] Archivos encontrados que seran analizados --> [{output['summary']['files_scanned']}]\n")
+
+    print(colored("=" * 50, "yellow"))
+    print(colored("Clinical Sensitive Data Scanner v0.1", "red"))
+    print(colored("=" * 50, "yellow"))
+    print("\n------------------- DETALLES --------------------------\n")
+
+    print(f"Archivos comprometidos detectados: {', '.join(output['results'])}")
+    for archivo, datos in output["results"].items():
+        ruts_output = "\n- " + "\n- ".join(datos["ruts"])
+        emails_output = "\n- " + "\n- ".join(datos["emails"])
+        keywords_output = "\n- " + "\n- ".join(datos["keywords"])
+
+        print(f"\nArchivo analizado ---> {archivo}")
+        print(colored(f"\n[!] [RUTS]: {ruts_output}", "red"))
+        print(colored(f"\n[!] [EMAILS]: {emails_output}", "blue"))
+        print(colored(f"\n[!] [KEYWORDS]: {keywords_output}", "cyan"))  
+
+
+def write_json(output, path):
+        if path:
+            with open(path, "w", encoding="utf-8") as f:
                 json.dump(output, f, indent=4, ensure_ascii=False)
 
-            print(f"[+] Reporte en json guardado como --> {args.output}")
+            print(f"[+] Reporte en json guardado como --> {path}")
         else:
             print(json.dumps(output, indent=4, ensure_ascii=False))
 
-    # sección resumen en JSON con estadísticas globales del escaneo:
-    # Permite conocer inmediatamente cuántos archivos fueron analizados.
-    # Permite conocer cuántos archivos contienen datos sensibles.
-    # Separa metadatos del reporte de los resultados del escaneo.
-    # Facilita futuras ampliaciones del formato JSON.
-    # Acerca la estructura a formatos utilizados en herramientas profesionales de análisis y monitoreo.
-
-
+   
 def scan_file(file_path):
     try:
         content = read_file(file_path)
@@ -144,7 +142,12 @@ def main():
 
     args = get_argument()
     files = get_text_files(args.target_directory)
-    display_results(files, args)
+    output = collect_results(files)
+
+    if args.target_directory and args.json:   
+        write_json(output, args.output)
+    else:
+        render_console(output)
 
 
 if __name__ == "__main__":
