@@ -31,9 +31,7 @@ def get_argument():
         dest="target_directory",
         help="Directory to Scan",
     )
-    parser.add_argument(
-            "-o", "--output", help="Genera un reporte en Json"
-    )
+    parser.add_argument("-o", "--output", help="Genera un reporte en Json")
     parser.add_argument(
         "--json", action="store_true", help="Output results in JSON format"
     )
@@ -46,13 +44,9 @@ def get_argument():
 
 
 def collect_results(files):
-
     all_sensitive_data = {}
-    archivos = []
 
-    files_with_findings = (
-        0  # contabiliza cuántos archivos contienen información sensible:
-    )
+    files_with_findings = 0
 
     for file in files:
         sensitive_data = scan_file(file)
@@ -67,22 +61,23 @@ def collect_results(files):
                 "emails": datos.get("emails", []),
                 "keywords": datos.get("keywords", []),
             }
-            archivos.append(archivo)
 
     output = {
-            "summary": {
-                "files_scanned": len(files),
-                "files_with_findings": files_with_findings,
-            },
-            "results": all_sensitive_data,
-        }
+        "summary": {
+            "files_scanned": len(files),
+            "files_with_findings": files_with_findings,
+        },
+        "results": all_sensitive_data,
+    }
 
     return output
 
 
 def render_console(output):
-
-    print(f"[!] Archivos encontrados que seran analizados --> [{output['summary']['files_scanned']}]\n")
+    print(
+        f"[!] Archivos encontrados que seran analizados --> "
+        f"[{output['summary']['files_scanned']}]\n"
+    )
 
     print(colored("=" * 50, "yellow"))
     print(colored("Clinical Sensitive Data Scanner v0.1", "red"))
@@ -90,27 +85,34 @@ def render_console(output):
     print("\n------------------- DETALLES --------------------------\n")
 
     print(f"Archivos comprometidos detectados: {', '.join(output['results'])}")
-    for archivo, datos in output["results"].items():
-        ruts_output = "\n- " + "\n- ".join(datos["ruts"])
-        emails_output = "\n- " + "\n- ".join(datos["emails"])
-        keywords_output = "\n- " + "\n- ".join(datos["keywords"])
 
+    for archivo, datos in output["results"].items():
         print(f"\nArchivo analizado ---> {archivo}")
-        print(colored(f"\n[!] [RUTS]: {ruts_output}", "red"))
-        print(colored(f"\n[!] [EMAILS]: {emails_output}", "blue"))
-        print(colored(f"\n[!] [KEYWORDS]: {keywords_output}", "cyan"))  
+        print(colored(f"\n[!] [RUTS]: {formatear_lista(datos['ruts'])}", "red"))
+        print(colored(f"\n[!] [EMAILS]: {formatear_lista(datos['emails'])}", "blue"))
+        print(
+            colored(f"\n[!] [KEYWORDS]: {formatear_lista(datos['keywords'])}", "cyan")
+        )
 
 
 def write_json(output, path):
-        if path:
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(output, f, indent=4, ensure_ascii=False)
+    if path:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(output, f, indent=4, ensure_ascii=False)
 
-            print(f"[+] Reporte en json guardado como --> {path}")
-        else:
-            print(json.dumps(output, indent=4, ensure_ascii=False))
+        print(f"[+] Reporte en json guardado como --> {path}")
+    else:
+        print(json.dumps(output, indent=4, ensure_ascii=False))
 
-   
+
+def formatear_lista(items):
+    if items:
+
+        return "\n- " + "\n- ".join(items)
+
+    return "\n** Ninguno **"
+
+
 def scan_file(file_path):
     try:
         content = read_file(file_path)
@@ -139,12 +141,11 @@ def scan_file(file_path):
 
 
 def main():
-
     args = get_argument()
     files = get_text_files(args.target_directory)
     output = collect_results(files)
 
-    if args.target_directory and args.json:   
+    if args.json:
         write_json(output, args.output)
     else:
         render_console(output)
